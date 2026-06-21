@@ -1,0 +1,18 @@
+{
+  "name": "aps-engine",
+  "version": "1.0.0",
+  "description": "明道云外挂排产平台 - Mingdao APS Engine",
+  "main": "src/app.js",
+  "scripts": {
+    "start": "node src/app.js",
+    "dev": "node --watch src/app.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "discrete-sim": "^0.1.8",
+    "dotenv": "^16.3.1",
+    "express": "^4.18.2",
+    "genetic-search": "^13.5.0",
+    "sql.js": "^1.9.0"
+  }
+}

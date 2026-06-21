@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>APS 插件</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Fira+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <!-- Animated Background -->
+  <div class="bg-mesh">
+    <div class="bg-orb bg-orb-1"></div>
+    <div class="bg-orb bg-orb-2"></div>
+    <div class="bg-orb bg-orb-3"></div>
+  </div>
+
+  <div class="app">
+    <!-- Sidebar -->
+    <aside class="sidebar glass-card">
+      <div class="sidebar-brand">
+        <div class="brand-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">APS</span>
+          <span class="brand-sub">插件</span>
+        </div>
+      </div>
+      <nav class="sidebar-nav">
+        <button class="nav-item active" data-panel="overview">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+          <span>概览</span>
+          <span class="nav-item-tip">概览</span>
+        </button>
+        <button class="nav-item" data-panel="schedule">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <span>排程</span>
+          <span class="nav-item-tip">排程</span>
+        </button>
+        <button class="nav-item" data-panel="calendar">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          <span>日历</span>
+          <span class="nav-item-tip">日历</span>
+        </button>
+        <button class="nav-item" data-panel="report">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          <span>报工</span>
+          <span class="nav-item-tip">报工</span>
+        </button>
+        <button class="nav-item" data-panel="history">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span>历史</span>
+          <span class="nav-item-tip">历史</span>
+        </button>
+      </nav>
+      <div class="sidebar-footer">
+        <div class="connection-status">
+          <span id="statusDot" class="status-dot offline"></span>
+          <span id="statusText" class="status-text">检测中</span>
+        </div>
+        <button class="sidebar-toggle" onclick="toggleSidebar()" title="折叠侧边栏">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main -->
+    <main class="content">
+      <!-- Top Bar -->
+      <header class="topbar">
+        <h1 class="page-title" id="pageTitle">概览</h1>
+        <div class="topbar-actions">
+          <div class="trust-badges">
+            <span class="trust-badge">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              可靠
+            </span>
+            <span class="trust-badge">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+              实时
+            </span>
+            <span class="trust-badge">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              安全
+            </span>
+          </div>
+          <span class="badge-hap">HAP</span>
+        </div>
+      </header>
+
+      <!-- Overview Panel (default) -->
+      <section id="overviewPanel" class="panel">
+        <!-- Hero Section -->
+        <div class="hero glass-card">
+          <div class="hero-content">
+            <h2 class="hero-title">高级计划与排程</h2>
+            <p class="hero-desc">智能生产排程引擎，集成 9 种策略、离散事件 Simulation 和 GA 优化。</p>
+            <div class="hero-stats" id="heroStats">
+              <div class="hero-stat">
+                <span class="hero-stat-val" id="ovStrategyCount">-</span>
+                <span class="hero-stat-label">策略</span>
+              </div>
+              <div class="hero-stat">
+                <span class="hero-stat-val" id="ovTaskCount">-</span>
+                <span class="hero-stat-label">任务</span>
+              </div>
+              <div class="hero-stat">
+                <span class="hero-stat-val" id="ovServerStatus">-</span>
+                <span class="hero-stat-label">状态</span>
+              </div>
+            </div>
+          </div>
+          <div class="hero-visual">
+            <div class="hero-chart">
+              <svg viewBox="0 0 200 100" class="hero-wave">
+                <defs>
+                  <linearGradient id="waveGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" style="stop-color:#3B82F6;stop-opacity:0.6"/>
+                    <stop offset="100%" style="stop-color:#3B82F6;stop-opacity:0.05"/>
+                  </linearGradient>
+                </defs>
+                <path d="M0,60 Q25,30 50,50 T100,40 T150,55 T200,35 L200,100 L0,100 Z" fill="url(#waveGrad)">
+                  <animate attributeName="d" dur="6s" repeatCount="indefinite" values="M0,60 Q25,30 50,50 T100,40 T150,55 T200,35 L200,100 L0,100 Z;M0,50 Q25,40 50,55 T100,35 T150,50 T200,45 L200,100 L0,100 Z;M0,60 Q25,30 50,50 T100,40 T150,55 T200,35 L200,100 L0,100 Z"/>
+                </path>
+                <path d="M0,70 Q30,50 60,65 T120,55 T180,70 L200,65 L200,100 L0,100 Z" fill="url(#waveGrad)" opacity="0.5">
+                  <animate attributeName="d" dur="8s" repeatCount="indefinite" values="M0,70 Q30,50 60,65 T120,55 T180,70 L200,65 L200,100 L0,100 Z;M0,65 Q30,55 60,70 T120,50 T180,60 L200,70 L200,100 L0,100 Z;M0,70 Q30,50 60,65 T120,55 T180,70 L200,65 L200,100 L0,100 Z"/>
+                </path>
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- Feature Cards -->
+        <div class="feature-grid">
+          <div class="feature-card glass-card" onclick="document.querySelector('.nav-item[data-panel=schedule]').click()">
+            <div class="feature-icon" style="--icon-gradient:linear-gradient(135deg,#3B82F6,#8B5CF6)">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            </div>
+            <div class="feature-info">
+              <span class="feature-title">生产排程</span>
+              <span class="feature-desc">9 种策略：SPT、EDD、Critical Ratio 及 GA 优化</span>
+            </div>
+            <svg class="feature-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          </div>
+          <div class="feature-card glass-card" onclick="document.querySelector('.nav-item[data-panel=calendar]').click()">
+            <div class="feature-icon" style="--icon-gradient:linear-gradient(135deg,#10B981,#06B6D4)">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            </div>
+            <div class="feature-info">
+              <span class="feature-title">资源日历</span>
+              <span class="feature-desc">自动生成产线及工序资源日历，支持产能规划</span>
+            </div>
+            <svg class="feature-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          </div>
+          <div class="feature-card glass-card" onclick="document.querySelector('.nav-item[data-panel=report]').click()">
+            <div class="feature-icon" style="--icon-gradient:linear-gradient(135deg,#F59E0B,#EF4444)">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+            </div>
+            <div class="feature-info">
+              <span class="feature-title">工单报工</span>
+              <span class="feature-desc">提交生产完工数据，自动触发重新排程</span>
+            </div>
+            <svg class="feature-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          </div>
+          <div class="feature-card glass-card" onclick="document.querySelector('.nav-item[data-panel=history]').click()">
+            <div class="feature-icon" style="--icon-gradient:linear-gradient(135deg,#8B5CF6,#EC4899)">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            </div>
+            <div class="feature-info">
+              <span class="feature-title">任务历史</span>
+              <span class="feature-desc">查看历史排程运行记录，支持策略对比与 Simulation 指标</span>
+            </div>
+            <svg class="feature-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          </div>
+        </div>
+
+        <!-- System Status -->
+        <div class="status-row">
+          <div class="status-card glass-card">
+            <span class="status-card-label">数据源</span>
+            <span class="status-card-val" id="ovDataSource">Mingdao HAP</span>
+          </div>
+          <div class="status-card glass-card">
+            <span class="status-card-label">引擎</span>
+            <span class="status-card-val">Discrete-Sim + GA</span>
+          </div>
+          <div class="status-card glass-card">
+            <span class="status-card-label">版本</span>
+            <span class="status-card-val" id="ovVersion">-</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Schedule Panel -->
+      <section id="schedulePanel" class="panel hidden">
+        <div class="panel-grid">
+          <!-- Left: Strategy & Params -->
+          <div class="panel-left">
+            <div class="glass-card card">
+              <div class="card-header"><h2>排程策略</h2></div>
+              <div class="card-body">
+                <div id="strategyList" class="strategy-list">
+                  <div class="loading-text">加载中...</div>
+                </div>
+              </div>
+            </div>
+            <div class="glass-card card">
+              <div class="card-header">
+                <h2>Simulation</h2>
+                <label class="toggle-wrap">
+                  <input type="checkbox" id="simEnable" />
+                  <span class="toggle-track"></span>
+                </label>
+              </div>
+              <div class="card-body">
+                <div id="simOptions" class="param-section hidden">
+                  <div class="param-grid">
+                    <div class="param-item">
+                      <label>运行次数</label>
+                      <input type="number" id="simRuns" value="10" min="1" max="100" />
+                    </div>
+                    <div class="param-item">
+                      <label>波动(%)</label>
+                      <input type="number" id="simVariation" value="15" min="0" max="50" />
+                    </div>
+                    <div class="param-item">
+                      <label>Seed</label>
+                      <input type="number" id="simSeed" value="42" min="1" />
+                    </div>
+                    <div class="param-item">
+                      <label class="toggle-wrap compact">
+                        <input type="checkbox" id="simTrackWip" />
+                        <span class="toggle-track"></span>
+                        <span class="toggle-label">Track WIP</span>
+                      </label>
+                    </div>
+                  </div>
+                </div>
+                <p id="simHint" class="hint-text">启用后将在排程后运行离散事件 Simulation，验证排程鲁棒性</p>
+              </div>
+            </div>
+            <div class="glass-card card">
+              <div class="card-header"><h2>Genetic Algorithm</h2></div>
+              <div class="card-body">
+                <p class="hint-text" style="margin-bottom:8px">选择"Genetic Algorithm"策略时生效</p>
+                <div class="param-grid">
+                  <div class="param-item">
+                    <label>种群</label>
+                    <input type="number" id="gaPopSize" value="20" min="5" max="200" />
+                  </div>
+                  <div class="param-item">
+                    <label>代数</label>
+                    <input type="number" id="gaGenerations" value="30" min="5" max="500" />
+                  </div>
+                  <div class="param-item">
+                    <label>Mutation(%)</label>
+                    <input type="number" id="gaMutationRate" value="30" min="1" max="100" />
+                  </div>
+                  <div class="param-item">
+                    <label>Crossover(%)</label>
+                    <input type="number" id="gaCrossoverRate" value="50" min="10" max="100" />
+                  </div>
+                  <div class="param-item">
+                    <label>Tournament</label>
+                    <input type="number" id="gaTournamentSize" value="3" min="2" max="10" />
+                  </div>
+                  <div class="param-item">
+                    <label>Seed</label>
+                    <input type="number" id="gaSeed" value="42" min="1" />
+                  </div>
+                </div>
+              </div>
+            </div>
+            <button id="btnRunSchedule" class="btn-primary btn-block">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              执行排程
+            </button>
+            <div id="scheduleStatus" class="status-msg hidden"></div>
+          </div>
+          <!-- Right: Result -->
+          <div class="panel-right">
+            <div id="resultPanel" class="hidden">
+              <div class="result-header">
+                <div class="strategy-tabs" id="strategyTabs"></div>
+                <div class="view-switch">
+                  <button class="vtab active" data-view="matrix">矩阵</button>
+                  <button class="vtab" data-view="gantt">Gantt</button>
+                </div>
+              </div>
+              <div class="strategy-overview" id="strategyOverview"></div>
+
+              <div id="simPanel" class="insight-panel glass-card hidden">
+                <h3 class="insight-title">Simulation 结果</h3>
+                <div id="simContent"></div>
+              </div>
+
+              <div id="gaPanel" class="insight-panel glass-card hidden">
+                <h3 class="insight-title">GA 过程</h3>
+                <div id="gaContent"></div>
+              </div>
+
+              <div id="viewMatrix" class="sched-table-wrap glass-card">
+                <table class="sched-table" id="schedTable">
+                  <thead id="schedThead"></thead>
+                  <tbody id="schedTbody"></tbody>
+                </table>
+              </div>
+              <div id="viewGantt" class="sched-gantt-wrap hidden"></div>
+              <div class="result-bottom-actions">
+                <button id="btnConfirm" class="btn-primary" disabled>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                  确认并上传至 HAP
+                </button>
+                <span id="modifiedHint" class="modified-hint hidden">已修改</span>
+              </div>
+              <div id="confirmStatus" class="status-msg hidden"></div>
+            </div>
+            <div id="emptyState" class="empty-state">
+              <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.3"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              <p>选择策略后点击"执行排程"</p>
+              <p class="empty-sub">排程结果将在此处展示</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Calendar Panel -->
+      <section id="calendarPanel" class="panel hidden">
+        <div class="glass-card card" style="max-width:480px">
+          <div class="card-header"><h2>生成资源日历</h2></div>
+          <div class="card-body">
+            <p class="hint-text">为所有产线 + 工序组合生成资源日历，已存在的记录自动跳过。</p>
+            <div class="param-item">
+              <label>生成天数</label>
+              <input type="number" id="calDays" value="30" min="1" max="365" />
+            </div>
+            <button id="btnRunCalendar" class="btn-primary" style="margin-top:16px">生成</button>
+          </div>
+          <div id="calendarStatus" class="status-msg hidden"></div>
+        </div>
+      </section>
+
+      <!-- Report Panel -->
+      <section id="reportPanel" class="panel hidden">
+        <div class="glass-card card" style="max-width:640px">
+          <div class="card-header"><h2>工单报工</h2></div>
+          <div class="card-body">
+            <div class="param-grid">
+              <div class="param-item">
+                <label>Flow Record ID</label>
+                <input type="text" id="reportFlowId" placeholder="输入 Flow Record ID" />
+              </div>
+              <div class="param-item">
+                <label>实际数量</label>
+                <input type="number" id="reportActualQty" placeholder="0" min="1" />
+              </div>
+              <div class="param-item">
+                <label>不良数量</label>
+                <input type="number" id="reportDefectQty" placeholder="0" min="0" value="0" />
+              </div>
+              <div class="param-item">
+                <label>报工日期</label>
+                <input type="date" id="reportDate" />
+              </div>
+              <div class="param-item">
+                <label>操作人员</label>
+                <input type="text" id="reportOperator" placeholder="操作人员姓名" />
+              </div>
+            </div>
+            <button id="btnSubmitReport" class="btn-primary" style="margin-top:16px">提交（触发重新排程）</button>
+          </div>
+          <div id="reportStatus" class="status-msg hidden"></div>
+        </div>
+      </section>
+
+      <!-- History Panel -->
+      <section id="historyPanel" class="panel hidden">
+        <div class="glass-card card">
+          <div class="card-header"><h2>任务历史</h2></div>
+          <div class="card-body">
+            <div id="tasksContent" class="tasks-content">
+              <div class="loading-text">加载中...</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div id="toast" class="toast hidden" aria-live="polite"></div>
+    </main>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

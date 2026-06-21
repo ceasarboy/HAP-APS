@@ -1,0 +1,96 @@
+/* === Dashboard Styles - Apple Swift Professional === */
+
+/* Dashboard Tabs */
+.dash-tabs {
+  display: inline-flex; gap: 0; margin-bottom: 20px;
+  background: var(--bg-surface); border-radius: var(--radius); padding: 3px;
+}
+.dash-tab {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 8px 18px; border: none; border-radius: 9px;
+  background: transparent; color: var(--text-tertiary);
+  font-size: 13px; font-weight: 500; font-family: var(--font);
+  cursor: pointer; transition: all var(--transition);
+}
+.dash-tab:hover { color: var(--text); }
+.dash-tab.active {
+  background: var(--bg-elevated); color: var(--text);
+  box-shadow: var(--shadow-sm);
+}
+.dash-tab svg { flex-shrink: 0; }
+
+/* Panel description */
+.panel-desc {
+  font-size: 12px; color: var(--text-tertiary); margin-left: 12px;
+}
+
+/* Chart container */
+.chart-container { position: relative; width: 100%; }
+
+/* Gantt */
+.gantt-container { overflow-x: auto; }
+.gantt-project { margin-bottom: 24px; }
+.gantt-project-title {
+  font-size: 14px; font-weight: 600; padding: 8px 14px;
+  background: var(--bg-surface); border-radius: var(--radius-sm); margin-bottom: 8px;
+}
+.gantt-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.gantt-table th, .gantt-table td {
+  padding: 6px 8px; border: 1px solid var(--border-subtle); text-align: center; white-space: nowrap;
+}
+.gantt-table th {
+  background: var(--bg-surface); font-weight: 600; color: var(--text-secondary);
+  position: sticky; top: 0;
+}
+.gantt-process-name { text-align: left; min-width: 100px; font-weight: 500; }
+.gantt-cell { min-width: 36px; height: 28px; }
+.gantt-cell.has-qty { color: #fff; font-weight: 500; font-size: 11px; }
+.gantt-completion { min-width: 60px; font-weight: 600; }
+.gantt-controls { display: flex; align-items: center; gap: 10px; }
+
+/* Daily controls */
+.daily-controls { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.day-switcher { display: flex; gap: 4px; flex-wrap: wrap; }
+.day-btn {
+  padding: 6px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: transparent; color: var(--text-tertiary); font-size: 12px; cursor: pointer;
+  transition: all var(--transition); font-family: var(--font);
+}
+.day-btn:hover { border-color: var(--accent); color: var(--text); }
+.day-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+/* Daily table */
+.daily-table-container { margin-top: 16px; }
+.daily-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.daily-table th, .daily-table td { padding: 8px 12px; border: 1px solid var(--border-subtle); }
+.daily-table th {
+  background: var(--bg-surface); font-weight: 600; color: var(--text-secondary);
+  text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.3px;
+}
+.daily-table td { color: var(--text); }
+.daily-table .qty-badge {
+  display: inline-block; padding: 2px 8px; border-radius: 4px; font-weight: 500;
+  font-size: 12px;
+}
+
+/* Capacity controls */
+.capacity-controls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.capacity-view-switch { display: inline-flex; gap: 0; background: var(--bg-surface); border-radius: var(--radius-sm); padding: 2px; }
+.capacity-view-switch .btn-sm { border: none; border-radius: 6px; }
+.capacity-view-switch .btn-sm.active { background: var(--accent) !important; color: #fff !important; }
+
+/* Loading overlay */
+.loading-overlay {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  background: rgba(0,0,0,0.6); z-index: 10; border-radius: var(--radius);
+  backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+}
+.loading-spinner {
+  width: 28px; height: 28px; border: 3px solid var(--border);
+  border-top-color: var(--accent); border-radius: 50%; animation: spin .7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Dash panel */
+.dash-panel { animation: fadeIn 0.25s ease; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
