@@ -377,7 +377,8 @@ function scheduleCore(data, mpsList, options) {
     }
 
     // 排产起始日期不应早于今天（未完成的量从今天开始补排）
-    const today = new Date().toISOString().split('T')[0];
+    // 注意：使用本地时间，避免UTC时区导致日期偏差
+    const today = fmtDate(new Date());
 
     const totalQty = mps.planQty;
     const hasCompleted = Object.values(completedByStep).some(v => v > 0);

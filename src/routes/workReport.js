@@ -1,27 +1,131 @@
 const express = require('express');
 const scheduler = require('../engine/scheduler');
 const db = require('../engine/db');
+const hapClient = require('../engine/hapClient');
+const hapReader = require('../engine/hapReader');
 
 const router = express.Router();
 
-// 流转记录表
-const WS_FLOW = '6a0baef2f11bfa68f2f9e747';
+// 工作表 ID
+const WS_FLOW = '6a0baef2f11bfa68f2f9e747';         // 流转记录表
+const WS_DSCHED = '6a09a2134934ab6d6a484444';       // 日排产表
+
+// 日排产表字段
+const FIELDS = {
+  status: '6a09a214ba3d32f524caf4b7',               // 状态
+  completedQty: '6a11306cb511a56f3c49d0f7',          // 已完成数量
+  date: '6a09a214ba3d32f524caf4b4',                  // 排产日期
+  dailyQty: '6a09a214ba3d32f524caf4b6',              // 日排产数量
+  mps: '6a09a214ba3d32f524caf4b0',                   // 产线生产计划（关联）
+  process: '6a09a214ba3d32f524caf4b2',               // 工序（关联）
+  line: '6a09a214ba3d32f524caf4b1'                   // 产线（关联）
+};
+
+// 状态值
+const STATUS = {
+  completed: 'f18c8c5d-97bc-46e8-9e2a-ac7acf98ea9e'  // 已完成
+};
 
 /**
- * POST /api/work-report - 接收报工数据触发重排产
+ * GET /api/work-report/dsched - 获取当天日排产记录列表
+ */
+router.get('/dsched', async (req, res) => {
+  try {
+    const { date } = req.query;
+    const today = date || new Date().toISOString().split('T')[0];
+    
+    console.log(`[workReport] 获取日排产记录: date=${today}`);
+    
+    // 从缓存获取当天的记录
+    const rows = db.queryAll(
+      `SELECT rowid, mps_id, process_id, line_id, date, daily_qty, completed_qty, status 
+       FROM dsched_cache 
+       WHERE date = ? AND status != '已失效'
+       ORDER BY line_id, process_id`,
+      [today]
+    );
+    
+    // 获取产品和工序名称
+    const result = rows.map(r => {
+      const mps = db.queryOne('SELECT product_name FROM mps_cache WHERE rowid = ?', [r.mps_id]);
+      return {
+        rowid: r.rowid,
+        mpsId: r.mps_id,
+        productName: mps?.product_name || '',
+        processId: r.process_id,
+        lineId: r.line_id,
+        date: r.date,
+        dailyQty: r.daily_qty,
+        completedQty: r.completed_qty || 0,
+        status: r.status
+      };
+    });
+    
+    res.json({ success: true, data: result, date: today });
+  } catch (e) {
+    console.error('[workReport] 获取日排产记录失败:', e);
+    res.status(500).json({ success: false, error: { code: 'INTERNAL_ERROR', message: e.message } });
+  }
+});
+
+/**
+ * POST /api/work-report - 接收报工数据
+ * 方式1: flowRecordId - 流程记录 ID（旧方式）
+ * 方式2: dschedRowId + completedQty - 日排产记录 ID + 完成数量（新方式）
  */
 router.post('/', async (req, res) => {
   try {
-    const { flowRecordId, actualQty, defectQty, reportDate, operator, inspector } = req.body;
+    const { flowRecordId, actualQty, defectQty, reportDate, operator, inspector, dschedRowId, completedQty } = req.body;
 
-    if (!flowRecordId || actualQty === undefined) {
-      return res.status(400).json({
-        success: false,
-        error: { code: 'VALIDATION_ERROR', message: '缺少必填字段: flowRecordId, actualQty' }
+    // 新方式：通过日排产记录报工
+    if (dschedRowId && completedQty !== undefined) {
+      console.log(`[workReport] 日排产报工: dschedRowId=${dschedRowId}, completedQty=${completedQty}`);
+      
+      // 更新明道云日排产表
+      let hapUpdated = false;
+      try {
+        await hapClient.editRows(WS_DSCHED, [dschedRowId], [
+          { controlId: FIELDS.completedQty, value: completedQty, type: 6 },
+          { controlId: FIELDS.status, value: STATUS.completed, type: 11 }
+        ]);
+        hapUpdated = true;
+        console.log(`[workReport] 明道云日排产表更新成功`);
+      } catch (hapErr) {
+        console.error('[workReport] 更新明道云日排产表失败:', hapErr.message);
+      }
+      
+      // 更新本地缓存
+      db.run(
+        `UPDATE dsched_cache SET completed_qty = ?, status = '已完成', updated_at = ? WHERE rowid = ?`,
+        [completedQty, new Date().toISOString(), dschedRowId]
+      );
+      
+      // 触发重排产（异步）
+      scheduler.scheduleAll({})
+        .then(() => console.log(`[workReport] 重排产完成`))
+        .catch(err => console.error(`[workReport] 重排产失败:`, err.message));
+      
+      return res.json({
+        success: true,
+        data: {
+          dschedRowId,
+          completedQty,
+          hapUpdated,
+          rescheduleTriggered: true,
+          message: '报工成功，重排产已触发'
+        }
       });
     }
 
-    console.log(`[workReport] 收到报工: flowRecordId=${flowRecordId}, actualQty=${actualQty}, defectQty=${defectQty || 0}`);
+    // 旧方式：通过流程记录报工
+    if (!flowRecordId || actualQty === undefined) {
+      return res.status(400).json({
+        success: false,
+        error: { code: 'VALIDATION_ERROR', message: '缺少必填字段' }
+      });
+    }
+
+    console.log(`[workReport] 流程报工: flowRecordId=${flowRecordId}, actualQty=${actualQty}, defectQty=${defectQty || 0}`);
 
     // 更新本地流转记录
     db.run(`CREATE TABLE IF NOT EXISTS flow_records (
@@ -50,10 +154,8 @@ router.post('/', async (req, res) => {
     }
 
     // 尝试同步更新明道云流转记录
-    const hapClient = require('../engine/hapClient');
     let hapUpdated = false;
     try {
-      // V2 API: editRows(worksheetId, rowIds, controls)
       await hapClient.editRows(WS_FLOW, [flowRecordId], [
         { controlId: '6a0baef3307d57eab4b24eb2', value: actualQty, type: 6 },
         { controlId: '6a0baef3307d57eab4b24eb4', value: defectQty || 0, type: 6 },
@@ -65,12 +167,11 @@ router.post('/', async (req, res) => {
     }
 
     // 触发重排产（异步）
-    const rescheduleTaskId = scheduler.generateTaskId();
     db.run('UPDATE flow_records SET reschedule_triggered = 1 WHERE flow_record_id = ?', [flowRecordId]);
 
     scheduler.scheduleAll({})
       .then(result => {
-        console.log(`[workReport] 重排产完成: taskId=${rescheduleTaskId}`);
+        console.log(`[workReport] 重排产完成`);
       })
       .catch(err => {
         console.error(`[workReport] 重排产失败:`, err.message);

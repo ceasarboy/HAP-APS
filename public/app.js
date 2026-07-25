@@ -90,6 +90,14 @@ function bindEvents() {
 
   // 报工提交
   $('#btnSubmitReport').addEventListener('click', submitReport);
+  
+  // 报工日期变化
+  $('#reportDate').addEventListener('change', (e) => {
+    loadDschedList(e.target.value);
+  });
+  
+  // 报工记录选择
+  $('#reportDschedSelect').addEventListener('change', onDschedChange);
 }
 
 // === 面板切换 ===
@@ -113,10 +121,12 @@ function switchPanel(panelKey) {
   if (panelKey === 'overview') loadOverview();
   // 历史面板自动加载
   if (panelKey === 'history') loadHistory();
-  // 报工面板初始化日期
+  // 报工面板初始化日期并加载数据
   if (panelKey === 'report') {
-    $('#reportDate').value = new Date().toISOString().split('T')[0];
+    const today = new Date().toISOString().split('T')[0];
+    $('#reportDate').value = today;
     clearStatus('reportStatus');
+    loadDschedList(today);
   }
   // 日历面板清除状态
   if (panelKey === 'calendar') clearStatus('calendarStatus');
@@ -659,29 +669,83 @@ async function runCalendar() {
 }
 
 // === 报工 ===
-async function submitReport() {
-  const flowRecordId = $('#reportFlowId').value.trim();
-  const actualQty = parseInt($('#reportActualQty').value) || 0;
-  if (!flowRecordId || actualQty <= 0) {
-    showStatus('reportStatus', '请填写流转记录ID和实际产量', 'error');
+let dschedList = [];
+
+// 加载日排产记录列表
+async function loadDschedList(date) {
+  const select = $('#reportDschedSelect');
+  select.innerHTML = '<option value="">加载中...</option>';
+  
+  try {
+    const res = await fetch(`/api/work-report/dsched?date=${date}`);
+    const data = await res.json();
+    
+    if (data.success && data.data.length > 0) {
+      dschedList = data.data;
+      select.innerHTML = '<option value="">请选择排产记录</option>' +
+        data.data.map(r => `<option value="${r.rowid}">${r.productName || r.mpsId} | ${r.processId} | ${r.lineId} | 计划:${r.dailyQty} 已完成:${r.completedQty}</option>`).join('');
+    } else {
+      select.innerHTML = '<option value="">当日无排产记录</option>';
+      dschedList = [];
+    }
+    // 清空其他字段
+    $('#reportDailyQty').value = '';
+    $('#reportCompletedQty').value = '';
+    $('#reportActualQty').value = '';
+  } catch (e) {
+    select.innerHTML = '<option value="">加载失败</option>';
+    console.error('加载日排产记录失败:', e);
+  }
+}
+
+// 选择记录时填充信息
+function onDschedChange() {
+  const rowid = $('#reportDschedSelect').value;
+  if (!rowid) {
+    $('#reportDailyQty').value = '';
+    $('#reportCompletedQty').value = '';
     return;
   }
+  const record = dschedList.find(r => r.rowid === rowid);
+  if (record) {
+    $('#reportDailyQty').value = record.dailyQty;
+    $('#reportCompletedQty').value = record.completedQty;
+  }
+}
+
+// 提交报工
+async function submitReport() {
+  const dschedRowId = $('#reportDschedSelect').value;
+  const completedQty = parseInt($('#reportActualQty').value) || 0;
+  
+  if (!dschedRowId) {
+    showStatus('reportStatus', '请选择排产记录', 'error');
+    return;
+  }
+  if (completedQty <= 0) {
+    showStatus('reportStatus', '请输入有效的报工数量', 'error');
+    return;
+  }
+  
   showStatus('reportStatus', '提交中...', 'loading');
+  
   try {
     const res = await fetch('/api/work-report', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        flowRecordId, actualQty,
-        defectQty: parseInt($('#reportDefectQty').value) || 0,
-        reportDate: $('#reportDate').value,
-        operator: $('#reportOperator').value.trim(),
+        dschedRowId,
+        completedQty,
+        operator: $('#reportOperator').value.trim()
       })
     });
     const data = await res.json();
+    
     if (data.success) {
-      showStatus('reportStatus', '报工成功！系统已自动触发重排产。', 'success');
+      showStatus('reportStatus', '报工成功！状态已更新为"已完成"，系统已自动触发重排产。', 'success');
       showToast('报工提交成功，重排产已触发', 'success');
+      // 刷新列表
+      loadDschedList($('#reportDate').value);
     } else {
       showStatus('reportStatus', '报工失败: ' + (data.error?.message || ''), 'error');
     }
