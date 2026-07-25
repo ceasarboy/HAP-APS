@@ -139,7 +139,9 @@ async function syncDsched() {
     const completedQty = parseFloat(r[COMPLETED_FIELD_ID]) || 0;
     const dailyQty = parseFloat(r.lds_daily_qty) || 0;
     const lineId = hapReader.rS(r.lds_line);
+    const lineName = hapReader.rN(r.lds_line);
     const procId = hapReader.rS(r.lds_process);
+    const procName = hapReader.rN(r.lds_process);
     const lplanRowId = hapReader.rS(r.lds_line_plan);
     const date = r.lds_date || '';
     const status = r.lds_status || '';
@@ -150,9 +152,9 @@ async function syncDsched() {
     const processId = lplanInfo ? lplanInfo.processId : procId;
 
     db.run(`INSERT OR REPLACE INTO dsched_cache
-      (rowid, mps_id, process_id, line_id, date, daily_qty, completed_qty, status, lplan_rowid, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [r.rowid, mpsId, processId, lineId, date, dailyQty, completedQty, status, lplanRowId, new Date().toISOString()]);
+      (rowid, mps_id, process_id, line_id, line_name, process_name, date, daily_qty, completed_qty, status, lplan_rowid, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [r.rowid, mpsId, processId, lineId, lineName, procName, date, dailyQty, completedQty, status, lplanRowId, new Date().toISOString()]);
 
     upsertedCount++;
   });
@@ -207,6 +209,40 @@ async function syncLplan() {
 }
 
 /**
+ * 同步MPS（主生产计划）数据到本地缓存
+ * 供报工接口反查产品名
+ */
+async function syncMps() {
+  const lastSync = getLastSyncTime('mps');
+  console.log(`[sync] MPS同步: 上次同步=${lastSync || '从未'}`);
+
+  // 从明道云读取
+  const mpsRows = await hapClient.getAllRows(hapReader.WS.MPS);
+  console.log(`[sync] 明道云MPS共 ${mpsRows.length} 条`);
+
+  let upsertedCount = 0;
+  mpsRows.forEach(r => {
+    const productId = hapReader.rS(r.pp_product);
+    const productName = hapReader.rN(r.pp_product);
+    const code = r.pp_code || '';
+    const planQty = parseInt(r.pp_plan_qty) || 0;
+
+    db.run(`INSERT OR REPLACE INTO mps_cache
+      (rowid, code, product_id, product_name, plan_qty, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?)`,
+      [r.rowid, code, productId, productName, planQty, new Date().toISOString()]);
+
+    upsertedCount++;
+  });
+
+  db.save();
+  console.log(`[sync] MPS缓存更新: ${upsertedCount} 条`);
+
+  setSyncTime('mps', new Date().toISOString());
+  db.save();
+}
+
+/**
  * 从本地缓存构建已完成数量映射
  * @returns {{ completedMap, syncInfo }}
  */
@@ -253,7 +289,10 @@ async function syncAll() {
   // 1. 先同步产线生产计划（日排产需要用它反查MPS和工序）
   await syncLplan();
 
-  // 2. 同步日排产（含删除失效、更新缓存、构建completedMap）
+  // 2. 同步MPS（供报工接口反查产品名）
+  await syncMps();
+
+  // 3. 同步日排产（含删除失效、更新缓存、构建completedMap）
   const { completedMap, syncInfo } = await syncDsched();
 
   console.log(`[sync] ========== 同步完成 ==========`);

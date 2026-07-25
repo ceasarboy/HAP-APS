@@ -3,6 +3,17 @@
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => document.querySelectorAll(sel);
 
+// HTML转义，防止XSS
+function escapeHtml(str) {
+  if (str == null) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 // === 状态 ===
 let currentTaskId = null;
 let scheduleResult = null;
@@ -683,7 +694,11 @@ async function loadDschedList(date) {
     if (data.success && data.data.length > 0) {
       dschedList = data.data;
       select.innerHTML = '<option value="">请选择排产记录</option>' +
-        data.data.map(r => `<option value="${r.rowid}">${r.productName || r.mpsId} | ${r.processId} | ${r.lineId} | 计划:${r.dailyQty} 已完成:${r.completedQty}</option>`).join('');
+        data.data.map(r => {
+          const doneTag = r.status === '已完成' ? ' [已完成-不可报工]' : '';
+          const disabled = r.status === '已完成' ? ' disabled' : '';
+          return `<option value="${escapeHtml(r.rowid)}"${disabled}>${escapeHtml(r.productName || r.mpsId)} | ${escapeHtml(r.lineName || r.lineId)} | ${escapeHtml(r.processName || r.processId)} | 计划:${r.dailyQty} 已完成:${r.completedQty}${doneTag}</option>`;
+        }).join('');
     } else {
       select.innerHTML = '<option value="">当日无排产记录</option>';
       dschedList = [];
@@ -765,14 +780,14 @@ async function loadHistory() {
       container.innerHTML = data.data.map(t => {
         const statusLabel = t.status === 'completed' ? '已完成' : t.status === 'failed' ? '失败' : t.status;
         const statusClass = t.status === 'completed' ? 'success' : t.status === 'failed' ? 'error' : 'info';
-        return `<div class="task-item" onclick="loadTask('${t.task_id}')" style="cursor:pointer">
+        return `<div class="task-item" onclick="loadTask('${escapeHtml(t.task_id)}')" style="cursor:pointer">
           <div class="task-item-header">
-            <span class="task-id">${t.task_id || t.id}</span>
-            <span class="task-time">${t.created_at || ''}</span>
+            <span class="task-id">${escapeHtml(t.task_id || t.id)}</span>
+            <span class="task-time">${escapeHtml(t.created_at || '')}</span>
           </div>
-          <span class="task-status" style="color:var(--${statusClass})">${statusLabel}</span>
+          <span class="task-status" style="color:var(--${statusClass})">${escapeHtml(statusLabel)}</span>
           <span style="margin-left:12px;font-size:12px;color:var(--text-tertiary)">
-            ${t.strategies || ''} ${t.schedules_count != null ? `· ${t.schedules_count}条排产` : ''}
+            ${escapeHtml(t.strategies || '')} ${t.schedules_count != null ? `· ${t.schedules_count}条排产` : ''}
           </span>
         </div>`;
       }).join('');

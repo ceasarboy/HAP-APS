@@ -4,6 +4,18 @@ const router = require('express').Router();
 
 const CONFIG_PATH = path.join(__dirname, '..', '..', 'hap_config.json');
 
+// 简单Token鉴权：通过环境变量 ADMIN_TOKEN 或配置文件中的 adminToken 校验
+function requireAuth(req, res, next) {
+  const token = process.env.ADMIN_TOKEN || readConfig().adminToken || '';
+  if (!token) return next(); // 未配置Token时跳过鉴权
+  const authHeader = req.headers.authorization || '';
+  const providedToken = authHeader.replace('Bearer ', '') || req.body._adminToken || '';
+  if (providedToken !== token) {
+    return res.status(401).json({ success: false, error: { code: 'UNAUTHORIZED', message: '需要管理员Token' } });
+  }
+  next();
+}
+
 // 默认配置
 const DEFAULT_CONFIG = {
   appKey: '',
@@ -46,7 +58,7 @@ router.get('/', (req, res) => {
 });
 
 // 保存配置
-router.post('/', (req, res) => {
+router.post('/', requireAuth, (req, res) => {
   try {
     const { appKey, sign, host } = req.body;
     const config = readConfig();
@@ -68,7 +80,7 @@ router.post('/', (req, res) => {
 });
 
 // 测试连接
-router.post('/test', async (req, res) => {
+router.post('/test', requireAuth, async (req, res) => {
   try {
     const { appKey, sign, host } = req.body;
     const testKey = appKey || readConfig().appKey;

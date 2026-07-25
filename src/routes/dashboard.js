@@ -26,7 +26,7 @@ async function getBaseData(forceRefresh = false) {
 
 // 从明道云日排产表读取已确认数据（排除"已失效"状态）
 async function getConfirmedSchedules() {
-  const data = await hapReader.readAll();
+  const data = await getBaseData();
   const dschedRows = data.dschedRows || [];
   const lplanRows = data.lplanRows || [];
   const calRows = data.calendars || [];
@@ -345,27 +345,23 @@ router.get('/capacity', async (req, res) => {
     schedules.forEach(s => allDates.add(s.schedule_date));
     const dates = [...allDates].sort();
 
+    // 先按产线过滤（仅type='line'且传了id时），避免重复构建utilMap
+    let filteredSchedules = schedules;
+    if (type === 'line' && id) {
+      filteredSchedules = schedules.filter(s => s.line_id === id);
+    }
+
     // 构建数据：{ date: { key: { totalQty, capacity } } }
     // capacity是工序在该天的产能，同一天同一工序只取一次（不累加）
     const utilMap = {};
-    schedules.forEach(s => {
+    filteredSchedules.forEach(s => {
       if (!utilMap[s.schedule_date]) utilMap[s.schedule_date] = {};
-
-      if (type === 'line') {
-        const key = s.process_name;
-        if (!utilMap[s.schedule_date][key]) utilMap[s.schedule_date][key] = { qty: 0, cap: 0 };
-        utilMap[s.schedule_date][key].qty += s.daily_qty || 0;
-        // 产能只取一次（同一天同一工序的cap应该相同）
-        if (s.daily_capacity > 0 && utilMap[s.schedule_date][key].cap === 0) {
-          utilMap[s.schedule_date][key].cap = s.daily_capacity;
-        }
-      } else {
-        const key = s.line_name;
-        if (!utilMap[s.schedule_date][key]) utilMap[s.schedule_date][key] = { qty: 0, cap: 0 };
-        utilMap[s.schedule_date][key].qty += s.daily_qty || 0;
-        if (s.daily_capacity > 0 && utilMap[s.schedule_date][key].cap === 0) {
-          utilMap[s.schedule_date][key].cap = s.daily_capacity;
-        }
+      const key = type === 'line' ? s.process_name : s.line_name;
+      if (!utilMap[s.schedule_date][key]) utilMap[s.schedule_date][key] = { qty: 0, cap: 0 };
+      utilMap[s.schedule_date][key].qty += s.daily_qty || 0;
+      // 产能只取一次（同一天同一工序的cap应该相同）
+      if (s.daily_capacity > 0 && utilMap[s.schedule_date][key].cap === 0) {
+        utilMap[s.schedule_date][key].cap = s.daily_capacity;
       }
     });
 
@@ -373,23 +369,7 @@ router.get('/capacity', async (req, res) => {
     const allKeys = new Set();
     dates.forEach(d => Object.keys(utilMap[d] || {}).forEach(k => allKeys.add(k)));
 
-    let keyList, filterKey;
-    if (type === 'line') {
-      keyList = processes.map(p => p.name);
-      // 过滤出目标产线
-      if (id) {
-        filterKey = id;
-        // 重新按产线过滤
-        Object.keys(utilMap).forEach(d => {
-          const newMap = {};
-          Object.entries(utilMap[d]).forEach(([k, v]) => {
-            // 这里key已是processName，需要检查该产线
-          });
-        });
-      }
-    } else {
-      keyList = lines.map(l => l.name);
-    }
+    const keyList = type === 'line' ? processes.map(p => p.name) : lines.map(l => l.name);
 
     const colors = generateColors(keyList.length);
     const datasets = keyList.map((key, i) => ({

@@ -29,11 +29,23 @@ function rS(v) {
   return '';
 }
 
+// 基础数据缓存（避免排产和报工时重复全量读取明道云）
+let baseDataCache = null;
+let baseDataCacheTime = 0;
+const BASE_DATA_CACHE_TTL = 5 * 60 * 1000; // 5分钟
+
 /**
  * 一次性读取排产所需的所有基础数据
  */
 async function readAll(options = {}) {
   const { mpsIds, fromDate, toDate } = options;
+
+  // 有过滤条件时不使用缓存
+  const useCache = !mpsIds && !fromDate && !toDate;
+  if (useCache && baseDataCache && (Date.now() - baseDataCacheTime < BASE_DATA_CACHE_TTL)) {
+    console.log('[hapReader] 使用缓存数据（5分钟内）');
+    return baseDataCache;
+  }
 
   console.log('[hapReader] 开始读取排产基础数据...');
 
@@ -185,7 +197,7 @@ async function readAll(options = {}) {
 
   console.log(`[hapReader] 已完成数量映射: ${Object.keys(completedMap).length} 个工序有完成记录`);
 
-  return {
+  const result = {
     lines, processes, products,
     mpsRows: filteredMps,
     lineProcConfigs, productProcesses,
@@ -199,6 +211,14 @@ async function readAll(options = {}) {
     lplanByMps,
     completedMap
   };
+
+  // 存储缓存
+  if (useCache) {
+    baseDataCache = result;
+    baseDataCacheTime = Date.now();
+  }
+
+  return result;
 }
 
 function buildMap(items, nameField, idFn) {

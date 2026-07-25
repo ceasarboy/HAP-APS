@@ -380,6 +380,9 @@ function scheduleCore(data, mpsList, options) {
     // 注意：使用本地时间，避免UTC时区导致日期偏差
     const today = fmtDate(new Date());
 
+    // 逆向排产如果交付日期已过，退化为正向排产
+    const effectiveDirection = (direction === 'backward' && mps.deliveryDate < today) ? 'forward' : direction;
+
     const totalQty = mps.planQty;
     const hasCompleted = Object.values(completedByStep).some(v => v > 0);
     if (hasCompleted) {
@@ -424,14 +427,26 @@ function scheduleCore(data, mpsList, options) {
       // 确定本道工序的开始日期
       let currentDate;
       if (si === 0) {
-        // 第1道工序：从startDate开始，但不早于今天
-        const rawStart = direction === 'backward' ? mps.deliveryDate : mps.startDate;
-        currentDate = rawStart < today ? today : rawStart;
+        // 第1道工序
+        if (effectiveDirection === 'backward') {
+          // 逆向排产：从交付日期开始倒推
+          currentDate = mps.deliveryDate;
+        } else {
+          // 正向排产：从startDate开始，但不早于今天
+          currentDate = mps.startDate < today ? today : mps.startDate;
+        }
       } else {
-        // 后续工序：从前道工序最早有产出的第二天开始，但不早于今天
+        // 后续工序
         if (stepFirstDoneDate[si - 1]) {
-          const nextAfterPrev = addDays(stepFirstDoneDate[si - 1], 1);
-          currentDate = nextAfterPrev < today ? today : nextAfterPrev;
+          if (effectiveDirection === 'backward') {
+            // 逆向排产：从前道工序首次产出日期的前一天开始
+            const dayBeforePrev = addDays(stepFirstDoneDate[si - 1], -1);
+            currentDate = dayBeforePrev < today ? today : dayBeforePrev;
+          } else {
+            // 正向排产：从前道工序首次产出日期的第二天开始
+            const nextAfterPrev = addDays(stepFirstDoneDate[si - 1], 1);
+            currentDate = nextAfterPrev < today ? today : nextAfterPrev;
+          }
         } else {
           // 前道工序无产出（无历史完成也无本次排产），无法排产
           console.log(`[scheduler] MPS ${mps.code} 工序 ${step.processName}: 前道工序无产出，跳过`);
@@ -461,17 +476,29 @@ function scheduleCore(data, mpsList, options) {
               // 第1道工序：可排 = 剩余量 - 本次已排
               availableForStep = remainingQty - stepCompleted[si];
             } else {
-              // 后续工序：可排 = 前道工序截至昨天累计产出(含历史完成) - 本道已完成 - 本次已排
-              // 前道工序当天完成的，后道工序第二天才能消耗
-              const prevDate = addDays(currentDate, -1);
-              let prevCumulative = 0;
-              for (const d in stepDailyOutput[si - 1]) {
-                if (d <= prevDate) {
-                  prevCumulative += stepDailyOutput[si - 1][d];
-                }
-              }
+              // 后续工序：依赖前道工序产出
               const prevCompletedQty = completedByStep[step.processId] || 0;
-              availableForStep = prevCumulative - prevCompletedQty - stepCompleted[si];
+              if (effectiveDirection === 'backward') {
+                // 逆向排产：可排 = 前道工序从明天起累计产出(含历史完成) - 本道已完成 - 本次已排
+                const nextDate = addDays(currentDate, 1);
+                let prevCumulative = 0;
+                for (const d in stepDailyOutput[si - 1]) {
+                  if (d >= nextDate) {
+                    prevCumulative += stepDailyOutput[si - 1][d];
+                  }
+                }
+                availableForStep = prevCumulative - prevCompletedQty - stepCompleted[si];
+              } else {
+                // 正向排产：可排 = 前道工序截至昨天累计产出(含历史完成) - 本道已完成 - 本次已排
+                const prevDate = addDays(currentDate, -1);
+                let prevCumulative = 0;
+                for (const d in stepDailyOutput[si - 1]) {
+                  if (d <= prevDate) {
+                    prevCumulative += stepDailyOutput[si - 1][d];
+                  }
+                }
+                availableForStep = prevCumulative - prevCompletedQty - stepCompleted[si];
+              }
             }
 
             if (availableForStep > 0) {
@@ -511,7 +538,7 @@ function scheduleCore(data, mpsList, options) {
         }
 
         // 推进日期
-        currentDate = direction === 'backward'
+        currentDate = effectiveDirection === 'backward'
           ? addDays(currentDate, -1)
           : addDays(currentDate, 1);
         dayCount++;
@@ -563,38 +590,42 @@ function calculateMetrics(schedules, mpsList, data) {
   });
   const deliveryRate = totalMps > 0 ? onTimeCount / totalMps : 0;
 
-  // 产能利用率
+  // 产能利用率：分母仅统计被排产的产线-工序组合的产能
   let totalCapacity = 0;
   let totalScheduled = 0;
-  const lineProcessPairs = new Set();
+  const scheduledLineProcessDates = new Set();
   schedules.forEach(s => {
     totalScheduled += s.dailyQty;
-    lineProcessPairs.add(`${s.lineId}_${s.processId}_${s.date}`);
+    scheduledLineProcessDates.add(`${s.lineId}_${s.processId}_${s.date}`);
   });
 
-  for (const key in data.calMap) {
+  for (const key of scheduledLineProcessDates) {
     const cal = data.calMap[key];
-    if (cal.isWorkday !== HOLIDAY_KEY) {
+    if (cal && cal.isWorkday !== HOLIDAY_KEY) {
       totalCapacity += cal.effectiveCapacity || 0;
     }
   }
   const capacityUtilization = totalCapacity > 0 ? totalScheduled / totalCapacity : 0;
 
-  // 换线次数：连续两天的产线-工序组合切换次数
+  // 换线次数：同一产线上相邻日期的产品/工序切换次数
   let changeoverCount = 0;
-  const lineProcDates = {};
+  const lineSchedules = {};
   schedules.forEach(s => {
-    const lineKey = `${s.lineId}_${s.processId}`;
-    if (!lineProcDates[lineKey]) lineProcDates[lineKey] = new Set();
-    lineProcDates[lineKey].add(s.date);
+    const lineKey = s.lineId;
+    if (!lineSchedules[lineKey]) lineSchedules[lineKey] = [];
+    lineSchedules[lineKey].push(s);
   });
 
-  for (const key in lineProcDates) {
-    const dates = [...lineProcDates[key]].sort();
-    for (let i = 1; i < dates.length; i++) {
-      if (new Date(dates[i]) - new Date(dates[i - 1]) > 86400000) {
+  for (const lineKey in lineSchedules) {
+    const lineScheds = lineSchedules[lineKey].sort((a, b) => a.date.localeCompare(b.date));
+    let prevProduct = '';
+    let prevProcess = '';
+    for (const s of lineScheds) {
+      if (prevProduct && (s.productName !== prevProduct || s.processName !== prevProcess)) {
         changeoverCount++;
       }
+      prevProduct = s.productName;
+      prevProcess = s.processName;
     }
   }
 

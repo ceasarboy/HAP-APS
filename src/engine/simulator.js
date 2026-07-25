@@ -142,7 +142,9 @@ function runSimulation(schedules, data, mpsList, options) {
   for (const mpsId in mpsSchedules) {
     const steps = mpsSchedules[mpsId];
     const mps = mpsList.find(m => m.rowId === mpsId);
-    const deliveryDay = mps ? dateToDay(mps.deliveryDate, baseDate) : endDay + 100;
+    // deliveryDay可能为负数（交付日期早于排产开始日期），clamp为0避免异常
+    const rawDeliveryDay = mps ? dateToDay(mps.deliveryDate, baseDate) : endDay + 100;
+    const deliveryDay = Math.max(0, rawDeliveryDay);
 
     steps.sort((a, b) => (a.processSeq || 0) - (b.processSeq || 0));
 

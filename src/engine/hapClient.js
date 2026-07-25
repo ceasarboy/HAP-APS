@@ -197,22 +197,13 @@ async function editRows(worksheetId, rowIds, controls, options = {}) {
 async function deleteRows(worksheetId, rowIds, options = {}) {
   const { triggerWorkflow = false } = options;
   const ids = Array.isArray(rowIds) ? rowIds : [rowIds];
-  const results = [];
-  // V2 API 逐条删除（deleteRow 单条接口更可靠）
-  for (const rowId of ids) {
-    const data = buildAuthParams({
-      worksheetId,
-      rowId,
-      triggerWorkflow
-    });
-    try {
-      const result = await request('POST', '/v2/open/worksheet/deleteRow', data);
-      results.push(result);
-    } catch (e) {
-      results.push({ success: false, error: e.message });
-    }
-  }
-  return results;
+  // 并发删除，提升批量性能
+  const promises = ids.map(rowId => {
+    const data = buildAuthParams({ worksheetId, rowId, triggerWorkflow });
+    return request('POST', '/v2/open/worksheet/deleteRow', data)
+      .catch(e => ({ success: false, error: e.message }));
+  });
+  return Promise.all(promises);
 }
 
 /**

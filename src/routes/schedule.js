@@ -19,8 +19,29 @@ const FIELDS = {
   STATUS: '6a09a214ba3d32f524caf4b7'
 };
 
+// 状态选项key
+const STATUS_KEYS = {
+  待生产: 'df12e87a-8e6a-457b-bcf8-50b35cafa072',
+  进行中: '0dfe36be-3f89-449d-b2e4-0a64fc1d1698',
+  已完成: 'f18c8c5d-97bc-46e8-9e2a-ac7acf98ea9e',
+  已暂停: 'a9bf20fc-f56b-4fd2-8818-53a48b491baf',
+  已失效: '54499633-8500-4a02-a66d-d7161509471d'
+};
+
 // 任务状态内存缓存
 const taskCache = new Map();
+const TASK_CACHE_TTL = 24 * 60 * 60 * 1000; // 24小时
+
+// 定时清理过期任务缓存
+setInterval(() => {
+  const now = Date.now();
+  for (const [key, val] of taskCache.entries()) {
+    const created = val.created ? new Date(val.created).getTime() : 0;
+    if (now - created > TASK_CACHE_TTL) {
+      taskCache.delete(key);
+    }
+  }
+}, 60 * 60 * 1000); // 每小时清理一次
 
 /**
  * POST /api/schedule - 触发排产
@@ -150,7 +171,9 @@ router.post('/:id/confirm', async (req, res) => {
       const lineId = hapReader.rS(r.lds_line);
       const procId = hapReader.rS(r.lds_process);
       const date = r.lds_date || '';
-      const dedupeKey = `${lineId}_${procId}_${date}`;
+      const lplanRowId = hapReader.rS(r.lds_line_plan);
+      // 去重key包含lplanRowId（关联产线生产计划），区分同天同产线同工序的不同产品
+      const dedupeKey = `${lineId}_${procId}_${date}_${lplanRowId}`;
 
       if (status === '已失效') {
         expiredRowIds.push(r.rowid);
@@ -175,7 +198,7 @@ router.post('/:id/confirm', async (req, res) => {
     const rowsToCreate = []; // V2批量新增
 
     for (const s of plan.schedules) {
-      const dedupeKey = `${s.lineId}_${s.processId}_${s.date}`;
+      const dedupeKey = `${s.lineId}_${s.processId}_${s.date}_${s.lplanRowId}`;
       if (activeSet.has(dedupeKey)) {
         skippedCount++;
         continue;
@@ -189,7 +212,7 @@ router.post('/:id/confirm', async (req, res) => {
         { controlId: FIELDS.LINE, value: s.lineId },
         { controlId: FIELDS.PROCESS, value: s.processId },
         { controlId: FIELDS.DAILY_QTY, value: s.dailyQty },
-        { controlId: FIELDS.STATUS, value: '待生产' }
+        { controlId: FIELDS.STATUS, value: STATUS_KEYS.待生产 }
       ];
 
       // 资源日历关联（如果有）

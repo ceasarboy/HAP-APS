@@ -10,6 +10,14 @@ const router = express.Router();
 const WS_FLOW = '6a0baef2f11bfa68f2f9e747';         // 流转记录表
 const WS_DSCHED = '6a09a2134934ab6d6a484444';       // 日排产表
 
+// 本地日期格式化（避免UTC时区偏差）
+function fmtLocalDate(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 // 日排产表字段
 const FIELDS = {
   status: '6a09a214ba3d32f524caf4b7',               // 状态
@@ -32,19 +40,19 @@ const STATUS = {
 router.get('/dsched', async (req, res) => {
   try {
     const { date } = req.query;
-    const today = date || new Date().toISOString().split('T')[0];
+    const today = date || fmtLocalDate(new Date());
     
     console.log(`[workReport] 获取日排产记录: date=${today}`);
     
     // 从缓存获取当天的记录
     const rows = db.queryAll(
-      `SELECT rowid, mps_id, process_id, line_id, date, daily_qty, completed_qty, status 
-       FROM dsched_cache 
+      `SELECT rowid, mps_id, process_id, line_id, line_name, process_name, date, daily_qty, completed_qty, status
+       FROM dsched_cache
        WHERE date = ? AND status != '已失效'
        ORDER BY line_id, process_id`,
       [today]
     );
-    
+
     // 获取产品和工序名称
     const result = rows.map(r => {
       const mps = db.queryOne('SELECT product_name FROM mps_cache WHERE rowid = ?', [r.mps_id]);
@@ -53,7 +61,9 @@ router.get('/dsched', async (req, res) => {
         mpsId: r.mps_id,
         productName: mps?.product_name || '',
         processId: r.process_id,
+        processName: r.process_name || '',
         lineId: r.line_id,
+        lineName: r.line_name || '',
         date: r.date,
         dailyQty: r.daily_qty,
         completedQty: r.completed_qty || 0,
@@ -80,7 +90,19 @@ router.post('/', async (req, res) => {
     // 新方式：通过日排产记录报工
     if (dschedRowId && completedQty !== undefined) {
       console.log(`[workReport] 日排产报工: dschedRowId=${dschedRowId}, completedQty=${completedQty}`);
-      
+
+      // 状态校验：已完成的记录不允许再次报工
+      const dschedRow = db.queryOne(
+        'SELECT status, completed_qty FROM dsched_cache WHERE rowid = ?',
+        [dschedRowId]
+      );
+      if (dschedRow && dschedRow.status === '已完成') {
+        return res.status(400).json({
+          success: false,
+          error: { code: 'ALREADY_COMPLETED', message: '该排产记录已报工完成，不允许重复报工' }
+        });
+      }
+
       // 更新明道云日排产表
       let hapUpdated = false;
       try {
@@ -100,8 +122,8 @@ router.post('/', async (req, res) => {
         [completedQty, new Date().toISOString(), dschedRowId]
       );
       
-      // 触发重排产（异步）
-      scheduler.scheduleAll({})
+      // 触发重排产（异步，使用默认正向策略避免全量9策略开销）
+      scheduler.scheduleAll({ strategies: ['forward'] })
         .then(() => console.log(`[workReport] 重排产完成`))
         .catch(err => console.error(`[workReport] 重排产失败:`, err.message));
       
@@ -166,10 +188,10 @@ router.post('/', async (req, res) => {
       console.error('[workReport] 更新明道云流转记录失败（继续）:', hapErr.message);
     }
 
-    // 触发重排产（异步）
+    // 触发重排产（异步，使用默认正向策略避免全量9策略开销）
     db.run('UPDATE flow_records SET reschedule_triggered = 1 WHERE flow_record_id = ?', [flowRecordId]);
 
-    scheduler.scheduleAll({})
+    scheduler.scheduleAll({ strategies: ['forward'] })
       .then(result => {
         console.log(`[workReport] 重排产完成`);
       })
